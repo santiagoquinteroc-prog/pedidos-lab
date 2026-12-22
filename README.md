@@ -86,8 +86,64 @@ En la rama `feat/grasp-discount-policies` se refactorizó el motor de descuentos
   - `SinDescuento`: política base que retorna `0.00` por defecto.
 - **Bajo Acoplamiento**: `CalculadoraDescuento` depende exclusivamente de la abstracción `PoliticaDescuento` (recibe `List<PoliticaDescuento>` por constructor) y del modelo `Pedido`, sin referencias directas a las implementaciones concretas ni a ningún framework externo.
 
+## API REST de Pedidos
+
+En la rama `feat/orders-api` se conectó el flujo completo end-to-end respetando la Arquitectura Hexagonal: `PedidoController` (adaptador web de entrada) invoca los puertos de entrada (`CrearPedidoUseCase`, `ObtenerPedidoUseCase`), implementados por `CrearPedidoService` (Java puro, sin `@Service`), que colabora con `CalculadoraDescuento` y `PedidoRepositoryPort` (implementado por `InMemoryPedidoRepositoryAdapter`), todo cableado desde `PedidoConfig`.
+
+### Endpoints disponibles
+
+| Método | Ruta | Respuestas | Descripción |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/pedidos` | `201 Created`, `400 Bad Request` | Crea un pedido, calcula `subtotal`, `descuento` y `total` (`BigDecimal`, escala 2) y lo guarda en memoria. |
+| `GET` | `/api/pedidos/{id}` | `200 OK`, `404 Not Found` | Consulta un pedido por su identificador junto con sus montos calculados. |
+
+### Ejemplo de Request / Response
+
+**Request (`POST /api/pedidos`)**
+
+```json
+{
+  "clienteVip": true,
+  "items": [
+    {
+      "sku": "SKU-001",
+      "cantidad": 2,
+      "precioUnitario": 100.00
+    }
+  ]
+}
+```
+
+**Response (`201 Created`)**
+
+```json
+{
+  "id": "b7c8e910-4f2a-4c3b-9a1d-2e3f4a5b6c7d",
+  "clienteVip": true,
+  "subtotal": 200.00,
+  "descuento": 30.00,
+  "total": 170.00
+}
+```
+
+### Ejemplo con `curl`
+
+```bash
+curl -X POST http://localhost:8080/api/pedidos \
+  -H "Content-Type: application/json" \
+  -d '{
+    "clienteVip": true,
+    "items": [
+      { "sku": "SKU-001", "cantidad": 2, "precioUnitario": 100.00 }
+    ]
+  }'
+
+curl http://localhost:8080/api/pedidos/{id}
+```
+
 ## Registro de uso de IA
 
 - **Rama `feat/architecture-base`**: Se utilizó **GitHub Copilot / Kiro** como apoyo para generar el esqueleto base del dominio (`ItemPedido`, `Pedido`), los puertos de aplicación (`CrearPedidoUseCase`, `PedidoRepositoryPort`) y la documentación arquitectónica inicial en este `README.md`. Se revisó el código generado y se validó que los paquetes `domain` y `application` no contengan anotaciones ni imports de Spring, JPA o Jakarta, manteniendo el dominio 100% puro.
 - **Rama `feat/tdd-discount-engine`**: Se utilizó **GitHub Copilot / Kiro** siguiendo el ciclo TDD estricto para generar las pruebas unitarias (`CalculadoraDescuentoTest`), la implementación mínima (`CalculadoraDescuento`), la refactorización sin *magic numbers* y esta documentación; cada fase (Rojo, Verde y Refactor) se validó ejecutando `mvn test` (`.\mvnw.cmd test -Dtest=CalculadoraDescuentoTest`) y comprobando la ausencia de dependencias de framework en el dominio.
 - **Rama `feat/grasp-discount-policies`**: Se utilizó **GitHub Copilot / Kiro** para extraer la interfaz `PoliticaDescuento`, implementar `DescuentoVip`, `DescuentoPorMonto` y `SinDescuento`, refactorizar `CalculadoraDescuento` hacia polimorfismo e inyección de políticas por constructor, añadir pruebas unitarias dedicadas por política y documentar los patrones GRASP; se validó ejecutando `mvn test` (`.\mvnw.cmd test -Dtest=*Test` en `domain.policy`) y verificando que `domain` continúe 100% libre de anotaciones o imports de Spring/JPA/Jakarta.
+- **Rama `feat/orders-api`**: Se utilizó **GitHub Copilot / Kiro** para implementar `CrearPedidoService`, `ObtenerPedidoUseCase`, `PedidoResultado`, `InMemoryPedidoRepositoryAdapter`, la configuración de beans en `PedidoConfig`, los DTOs validados y `PedidoController`, junto con `CrearPedidoServiceTest`, `PedidoControllerTest` y la documentación REST; se validó ejecutando `mvn test` (`.\mvnw.cmd test`) completo y verificando que `domain` y `application` no contengan anotaciones ni imports de Spring o Jakarta.
