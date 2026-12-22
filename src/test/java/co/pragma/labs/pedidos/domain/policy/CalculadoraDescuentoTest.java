@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,7 +20,11 @@ class CalculadoraDescuentoTest {
 
     @BeforeEach
     void setUp() {
-        calculadoraDescuento = new CalculadoraDescuento();
+        calculadoraDescuento = new CalculadoraDescuento(List.of(
+                new DescuentoVip(),
+                new DescuentoPorMonto(),
+                new SinDescuento()
+        ));
     }
 
     @Test
@@ -97,5 +102,63 @@ class CalculadoraDescuentoTest {
         );
 
         assertEquals("El pedido no puede ser nulo", exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("Debe aplicar el mayor descuento sin importar el orden en que se inyecten las políticas")
+    void debeAplicarMayorDescuentoSinImportarElOrdenDePoliticas() {
+        CalculadoraDescuento calculadoraOrdenInvertido = new CalculadoraDescuento(List.of(
+                new SinDescuento(),
+                new DescuentoPorMonto(),
+                new DescuentoVip()
+        ));
+        Pedido pedidoVipAlto = new Pedido(
+                "PED-006",
+                true,
+                List.of(new ItemPedido("SKU-006", 2, new BigDecimal("100.00")))
+        );
+
+        BigDecimal descuento = calculadoraOrdenInvertido.calcularDescuento(pedidoVipAlto);
+
+        assertEquals(new BigDecimal("30.00"), descuento);
+    }
+
+    @Test
+    @DisplayName("Debe permitir extender con nuevas políticas por polimorfismo sin modificar CalculadoraDescuento")
+    void debePermitirExtenderConNuevaPoliticaPolimorfica() {
+        PoliticaDescuento politicaPromocional = new PoliticaDescuento() {
+            @Override
+            public boolean aplica(Pedido pedido) {
+                return pedido != null;
+            }
+
+            @Override
+            public BigDecimal calcular(Pedido pedido) {
+                return pedido.calcularSubtotal()
+                        .multiply(new BigDecimal("0.20"))
+                        .setScale(2, RoundingMode.HALF_UP);
+            }
+        };
+        CalculadoraDescuento calculadoraConPromo = new CalculadoraDescuento(List.of(
+                new DescuentoVip(),
+                new DescuentoPorMonto(),
+                politicaPromocional
+        ));
+        Pedido pedido = new Pedido(
+                "PED-007",
+                true,
+                List.of(new ItemPedido("SKU-007", 1, new BigDecimal("200.00")))
+        );
+
+        BigDecimal descuento = calculadoraConPromo.calcularDescuento(pedido);
+
+        assertEquals(new BigDecimal("40.00"), descuento);
+    }
+
+    @Test
+    @DisplayName("Debe lanzar IllegalArgumentException si la lista de políticas es nula o vacía")
+    void debeLanzarExcepcionCuandoPoliticasSonNulasOVacias() {
+        assertThrows(IllegalArgumentException.class, () -> new CalculadoraDescuento(null));
+        assertThrows(IllegalArgumentException.class, () -> new CalculadoraDescuento(List.of()));
     }
 }

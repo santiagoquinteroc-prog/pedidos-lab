@@ -75,7 +75,19 @@ En la rama `feat/tdd-discount-engine` se implementó el motor inicial de descuen
 2. **`feat(green)`**: implementar en `CalculadoraDescuento` el código mínimo necesario para que todas las pruebas unitarias pasen.
 3. **`refactor`**: mejorar la legibilidad del código eliminando *magic numbers*, extrayendo constantes explícitas y métodos privados bien nombrados, manteniendo todas las pruebas en verde sin cambiar el comportamiento externo.
 
+## Patrones GRASP aplicados
+
+En la rama `feat/grasp-discount-policies` se refactorizó el motor de descuentos para eliminar condicionales rígidos (`if/else`) por tipo de descuento y evidenciar explícitamente tres patrones **GRASP** en el paquete `co.pragma.labs.pedidos.domain.policy`:
+
+- **Polimorfismo**: Se definió la interfaz `PoliticaDescuento` (`aplica(Pedido)` y `calcular(Pedido)`). En lugar de ramificar por tipo de regla dentro de `CalculadoraDescuento`, cada política resuelve su propia condición y cálculo de forma polimórfica, permitiendo agregar nuevas reglas sin modificar `CalculadoraDescuento`.
+- **Alta Cohesión**: Cada regla de negocio vive en una clase pequeña y enfocada con una única responsabilidad:
+  - `DescuentoVip`: aplica `15%` únicamente cuando `clienteVip` es `true`.
+  - `DescuentoPorMonto`: aplica `10%` únicamente cuando el subtotal es `>= 100.00`.
+  - `SinDescuento`: política base que retorna `0.00` por defecto.
+- **Bajo Acoplamiento**: `CalculadoraDescuento` depende exclusivamente de la abstracción `PoliticaDescuento` (recibe `List<PoliticaDescuento>` por constructor) y del modelo `Pedido`, sin referencias directas a las implementaciones concretas ni a ningún framework externo.
+
 ## Registro de uso de IA
 
 - **Rama `feat/architecture-base`**: Se utilizó **GitHub Copilot / Kiro** como apoyo para generar el esqueleto base del dominio (`ItemPedido`, `Pedido`), los puertos de aplicación (`CrearPedidoUseCase`, `PedidoRepositoryPort`) y la documentación arquitectónica inicial en este `README.md`. Se revisó el código generado y se validó que los paquetes `domain` y `application` no contengan anotaciones ni imports de Spring, JPA o Jakarta, manteniendo el dominio 100% puro.
 - **Rama `feat/tdd-discount-engine`**: Se utilizó **GitHub Copilot / Kiro** siguiendo el ciclo TDD estricto para generar las pruebas unitarias (`CalculadoraDescuentoTest`), la implementación mínima (`CalculadoraDescuento`), la refactorización sin *magic numbers* y esta documentación; cada fase (Rojo, Verde y Refactor) se validó ejecutando `mvn test` (`.\mvnw.cmd test -Dtest=CalculadoraDescuentoTest`) y comprobando la ausencia de dependencias de framework en el dominio.
+- **Rama `feat/grasp-discount-policies`**: Se utilizó **GitHub Copilot / Kiro** para extraer la interfaz `PoliticaDescuento`, implementar `DescuentoVip`, `DescuentoPorMonto` y `SinDescuento`, refactorizar `CalculadoraDescuento` hacia polimorfismo e inyección de políticas por constructor, añadir pruebas unitarias dedicadas por política y documentar los patrones GRASP; se validó ejecutando `mvn test` (`.\mvnw.cmd test -Dtest=*Test` en `domain.policy`) y verificando que `domain` continúe 100% libre de anotaciones o imports de Spring/JPA/Jakarta.
