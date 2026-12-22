@@ -8,31 +8,50 @@ import java.math.RoundingMode;
 public class CalculadoraDescuento {
 
     private static final int ESCALA_MONETARIA = 2;
-    private static final BigDecimal CERO = BigDecimal.ZERO.setScale(ESCALA_MONETARIA, RoundingMode.HALF_UP);
-    private static final BigDecimal UMBRAL_DESCUENTO_ESTANDAR = new BigDecimal("100.00");
-    private static final BigDecimal PORCENTAJE_ESTANDAR = new BigDecimal("0.10");
-    private static final BigDecimal PORCENTAJE_VIP = new BigDecimal("0.15");
+    private static final RoundingMode MODO_REDONDEO = RoundingMode.HALF_UP;
+    private static final BigDecimal DESCUENTO_CERO = BigDecimal.ZERO.setScale(ESCALA_MONETARIA, MODO_REDONDEO);
+    private static final BigDecimal MONTO_MINIMO_DESCUENTO_ESTANDAR = new BigDecimal("100.00");
+    private static final BigDecimal TASA_SIN_DESCUENTO = BigDecimal.ZERO;
+    private static final BigDecimal TASA_DESCUENTO_ESTANDAR = new BigDecimal("0.10");
+    private static final BigDecimal TASA_DESCUENTO_VIP = new BigDecimal("0.15");
 
     public BigDecimal calcularDescuento(Pedido pedido) {
+        validarPedido(pedido);
+
+        BigDecimal subtotal = pedido.calcularSubtotal();
+        if (!tieneSubtotalPositivo(subtotal)) {
+            return DESCUENTO_CERO;
+        }
+
+        BigDecimal tasaDescuento = determinarTasaDescuento(pedido, subtotal);
+        return aplicarPorcentaje(subtotal, tasaDescuento);
+    }
+
+    private void validarPedido(Pedido pedido) {
         if (pedido == null) {
             throw new IllegalArgumentException("El pedido no puede ser nulo");
         }
+    }
 
-        BigDecimal subtotal = pedido.calcularSubtotal();
-        if (subtotal.compareTo(BigDecimal.ZERO) <= 0) {
-            return CERO;
-        }
+    private boolean tieneSubtotalPositivo(BigDecimal subtotal) {
+        return subtotal.compareTo(BigDecimal.ZERO) > 0;
+    }
 
+    private BigDecimal determinarTasaDescuento(Pedido pedido, BigDecimal subtotal) {
         if (pedido.isClienteVip()) {
-            return subtotal.multiply(PORCENTAJE_VIP)
-                    .setScale(ESCALA_MONETARIA, RoundingMode.HALF_UP);
+            return TASA_DESCUENTO_VIP;
         }
-
-        if (subtotal.compareTo(UMBRAL_DESCUENTO_ESTANDAR) >= 0) {
-            return subtotal.multiply(PORCENTAJE_ESTANDAR)
-                    .setScale(ESCALA_MONETARIA, RoundingMode.HALF_UP);
+        if (aplicaDescuentoEstandar(subtotal)) {
+            return TASA_DESCUENTO_ESTANDAR;
         }
+        return TASA_SIN_DESCUENTO;
+    }
 
-        return CERO;
+    private boolean aplicaDescuentoEstandar(BigDecimal subtotal) {
+        return subtotal.compareTo(MONTO_MINIMO_DESCUENTO_ESTANDAR) >= 0;
+    }
+
+    private BigDecimal aplicarPorcentaje(BigDecimal subtotal, BigDecimal tasa) {
+        return subtotal.multiply(tasa).setScale(ESCALA_MONETARIA, MODO_REDONDEO);
     }
 }

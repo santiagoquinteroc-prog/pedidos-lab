@@ -57,7 +57,25 @@ Las dependencias siempre apuntan hacia el centro (`infrastructure -> application
 | **Modular (Monolito modular)** | División vertical por capacidades o dominios de negocio con fronteras explícitas entre módulos. | Reduce el acoplamiento entre funcionalidades y facilita escalar equipos o extraer servicios a futuro. | Requiere disciplina para mantener los límites internos y, por sí sola, no define cómo desacoplar el framework dentro de cada módulo. |
 | **Hexagonal (Puertos y Adaptadores)** | Núcleo de dominio y casos de uso rodeados por puertos (interfaces) y adaptadores intercambiables. | Dominio 100% puro, alta testabilidad sin levantar el framework y facilidad para cambiar tecnologías de entrada/salida. | Introduce mayor número de clases, interfaces y mapeos en operaciones simples (CRUD básico). |
 
+## TDD (Ciclo Rojo-Verde-Refactor)
+
+En la rama `feat/tdd-discount-engine` se implementó el motor inicial de descuentos (`CalculadoraDescuento`) aplicando TDD estricto en dominio puro con JUnit 5 (sin levantar contexto de Spring Boot).
+
+### Reglas de negocio cubiertas
+
+- **Descuento estándar (10%)**: aplica cuando el subtotal del pedido es mayor o igual a `100.00`.
+- **Descuento VIP (15%)**: aplica cuando `clienteVip` es `true` con prioridad VIP y **no acumulable** con el descuento estándar.
+- **Sin descuento (`0.00`)**: aplica cuando el pedido no cumple ninguna condición o no tiene ítems.
+- **Validación de entrada**: si el pedido es `null`, lanza `IllegalArgumentException`.
+- **Precisión monetaria**: cálculos con `BigDecimal`, escala `2` y `RoundingMode.HALF_UP`.
+
+### Propósito de los 3 commits del ciclo TDD
+
+1. **`test(red)`**: definir primero el comportamiento esperado en `CalculadoraDescuentoTest` y confirmar que la ejecución falla antes de escribir código productivo.
+2. **`feat(green)`**: implementar en `CalculadoraDescuento` el código mínimo necesario para que todas las pruebas unitarias pasen.
+3. **`refactor`**: mejorar la legibilidad del código eliminando *magic numbers*, extrayendo constantes explícitas y métodos privados bien nombrados, manteniendo todas las pruebas en verde sin cambiar el comportamiento externo.
+
 ## Registro de uso de IA
 
-- **Rama `feat/architecture-base`**: Se utilizó **GitHub Copilot / Kiro** como apoyo para generar el esqueleto base del dominio (`ItemPedido`, `Pedido`), los puertos de aplicación (`CrearPedidoUseCase`, `PedidoRepositoryPort`) y la documentación arquitectónica inicial en este `README.md`.
-- **Validación humana y técnica**: Se revisó el código generado y se validó que los paquetes `domain` y `application` no contengan anotaciones ni imports de Spring, JPA o Jakarta, manteniendo el dominio 100% puro.
+- **Rama `feat/architecture-base`**: Se utilizó **GitHub Copilot / Kiro** como apoyo para generar el esqueleto base del dominio (`ItemPedido`, `Pedido`), los puertos de aplicación (`CrearPedidoUseCase`, `PedidoRepositoryPort`) y la documentación arquitectónica inicial en este `README.md`. Se revisó el código generado y se validó que los paquetes `domain` y `application` no contengan anotaciones ni imports de Spring, JPA o Jakarta, manteniendo el dominio 100% puro.
+- **Rama `feat/tdd-discount-engine`**: Se utilizó **GitHub Copilot / Kiro** siguiendo el ciclo TDD estricto para generar las pruebas unitarias (`CalculadoraDescuentoTest`), la implementación mínima (`CalculadoraDescuento`), la refactorización sin *magic numbers* y esta documentación; cada fase (Rojo, Verde y Refactor) se validó ejecutando `mvn test` (`.\mvnw.cmd test -Dtest=CalculadoraDescuentoTest`) y comprobando la ausencia de dependencias de framework en el dominio.
